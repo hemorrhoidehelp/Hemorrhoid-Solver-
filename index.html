@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hemorrhoid Solver</title>
+    
+    <!-- Chosen Palette: Deep charcoal, Burgundy, Gold/Silver accents -->
+    <!-- Application Structure Plan: A linear, single-page, long-scroll narrative. This structure was chosen to guide the user on a specific journey from problem identification (Hero, The Problem) to building trust (The Promise, Testimonials), exploring solutions (Services, Treatment Plans, Case Gallery), and finally taking action (Self-Assessment, CTA Block). This storytelling approach is ideal for a sensitive medical topic, as it builds confidence and clarity step-by-step, reducing user anxiety and encouraging conversion in a controlled, luxurious flow. -->
+    <!-- Visualization & Content Choices: 
+        - Problem Section -> Goal: Educate & Empathize -> Presentation: Animated "Shot Sentences" -> Interaction: Sequential reveal with keyword pulse -> Justification: Creates a sense of medical precision and urgency. Method: JS (IntersectionObserver) + CSS Animations.
+        - Stages Section -> Goal: Organize & Detail -> Presentation: Interactive panels -> Interaction: Click to open a modal with a CSS-based animated diagram and detailed text -> Justification: Hides complexity, allows users to self-segment and explore relevant info without cluttering the main page. Method: JS DOM manipulation, CSS for diagrams/animations.
+        - Self-Assessment -> Goal: Personalize & Convert -> Presentation: Simple quiz widget -> Interaction: User selection instantly reveals a recommended stage/treatment -> Justification: Low-friction tool that provides immediate value and a direct path to consultation. Method: JS event listeners and conditional logic.
+        - All other visuals use structured HTML/CSS with Tailwind to maintain the aesthetic without relying on external graphics.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Lora:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            background-color: #0b0b0b;
+            color: #d1d5db; /* Light grey */
+            font-family: 'Inter', sans-serif;
+        }
+        h1, h2, h3, .font-serif {
+            font-family: 'Lora', serif;
+        }
+        .text-gold { color: #c9a66b; }
+        .bg-gold { background-color: #c9a66b; }
+        .border-gold { border-color: #c9a66b; }
+        .hover\:bg-gold-dark:hover { background-color: #b38f5a; }
+        .text-burgundy { color: #5b0d1b; }
+        .bg-burgundy { background-color: #5b0d1b; }
+
+        .shot-sentence {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.8s ease-out, transform 0.8s ease-out;
+        }
+        .shot-sentence.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .highlight-pulse {
+            animation: heartbeat 1.5s infinite ease-in-out;
+            color: #c9a66b;
+        }
+        @keyframes heartbeat {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .fade-in-up {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity 0.8s cubic-bezier(0.6, 0.2, 0.1, 1), transform 0.8s cubic-bezier(0.6, 0.2, 0.1, 1);
+        }
+        .fade-in-up.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        /* Modal Styles */
+        .modal-overlay {
+            transition: opacity 0.3s ease-in-out;
+        }
+
+        /* Quiz custom radio */
+        .quiz-option input:checked + label {
+            border-color: #c9a66b;
+            background-color: rgba(201, 166, 107, 0.1);
+        }
+        .quiz-option input:checked + label h4 {
+            color: #c9a66b;
+        }
+
+        /* Animated Diagram */
+        .anal-canal {
+            position: relative;
+            width: 150px;
+            height: 150px;
+            border: 2px solid #4a4a4a;
+            border-radius: 50%;
+            margin: 2rem auto;
+            overflow: hidden;
+        }
+        .hemorrhoid-cushion {
+            position: absolute;
+            background-color: #5b0d1b;
+            border-radius: 50%;
+            transition: all 0.8s ease-in-out;
+        }
+
+        /* Stage I */
+        .stage-1-cushion { width: 20px; height: 20px; top: 30%; left: 42%; }
+
+        /* Stage II */
+        .stage-2-cushion { width: 30px; height: 30px; top: 35%; left: 39%; }
+        .stage-2-prolapse { transform: translateY(30px) scale(1.1); }
+
+        /* Stage III */
+        .stage-3-cushion { width: 40px; height: 40px; top: 40%; left: 36%; transform: translateY(50px) scale(1.2); }
+        
+        /* Stage IV */
+        .stage-4-cushion { width: 50px; height: 50px; top: 50%; left: 33%; transform: translateY(65px) scale(1.3); }
+
+        .healed-state { width: 10px; height: 10px; opacity: 0; }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- Sticky CTA Button -->
+    <button id="sticky-cta" class="hidden lg:block fixed bottom-8 right-8 bg-gold text-[#0b0b0b] font-bold py-3 px-6 rounded-md shadow-lg hover:bg-gold-dark transition-all duration-300 z-40 font-serif tracking-wide">
+        Book Consultation
+    </button>
+
+    <header id="hero" class="relative h-screen w-full flex items-center justify-center text-center overflow-hidden">
+        <canvas id="hero-canvas" class="absolute top-0 left-0 w-full h-full z-0"></canvas>
+        <div class="absolute top-0 left-0 w-full h-full bg-[#0b0b0b] opacity-80 z-10"></div>
+        <div class="relative z-20 p-4 max-w-4xl mx-auto">
+            <h1 class="text-4xl md:text-6xl lg:text-7xl font-bold text-gray-100 tracking-wider leading-tight">
+                Freedom from Hemorrhoids
+            </h1>
+            <p class="text-2xl md:text-4xl font-serif text-gold mt-4">No Blood. No Pain. No Delay.</p>
+            <p class="mt-8 text-lg md:text-xl text-gray-300 max-w-2xl mx-auto">
+                Specialized care for every stage, every patient, every time.
+            </p>
+            <a href="#cta-block" class="mt-12 inline-block bg-gold text-[#0b0b0b] font-bold py-4 px-10 rounded-md text-lg hover:bg-gold-dark transition-all duration-300 font-serif tracking-wide">
+                Book a Confidential Consultation
+            </a>
+        </div>
+    </header>
+
+    <main>
+        <!-- The Problem Section -->
+        <section id="problem" class="py-24 md:py-32 bg-[#0b0b0b]">
+            <div class="max-w-3xl mx-auto px-6 text-center">
+                <div id="shot-sentences-container" class="space-y-12 text-2xl md:text-3xl lg:text-4xl font-serif text-gray-300">
+                    <p class="shot-sentence">“Hemorrhoids are swollen vascular cushions of the anal canal.”</p>
+                    <p class="shot-sentence">“They <span class="highlight-pulse">bleed</span>. They <span class="highlight-pulse">prolapse</span>. They <span class="highlight-pulse">hurt</span>.”</p>
+                    <p class="shot-sentence">“<span class="highlight-pulse">Stage I</span> hides. <span class="highlight-pulse">Stage II</span> slips. <span class="highlight-pulse">Stage III</span> protrudes. <span class="highlight-pulse">Stage IV</span> remains.”</p>
+                    <p class="shot-sentence">“Untreated, they don’t go away. They only grow worse.”</p>
+                    <p class="shot-sentence text-gold">“You deserve relief before <span class="highlight-pulse">pain</span> becomes your daily companion.”</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- The Promise Section -->
+        <section id="promise" class="py-24 md:py-32 bg-[#111111]">
+            <div class="max-w-7xl mx-auto px-6">
+                <div class="grid md:grid-cols-3 gap-8 text-center">
+                    <div class="fade-in-up border border-gray-800 p-8 rounded-lg bg-[#0b0b0b]">
+                        <div class="text-4xl text-gold mb-4">✓</div>
+                        <h3 class="text-2xl font-serif text-gray-100 mb-2">Pain-Free Relief</h3>
+                        <p class="text-gray-400">Modern anesthesia + minimally invasive techniques for minimal discomfort.</p>
+                    </div>
+                    <div class="fade-in-up border border-gray-800 p-8 rounded-lg bg-[#0b0b0b]" style="transition-delay: 150ms;">
+                        <div class="text-4xl text-gold mb-4">💧</div>
+                        <h3 class="text-2xl font-serif text-gray-100 mb-2">Bloodless Surgery</h3>
+                        <p class="text-gray-400">Laser coagulation, Doppler ligation, stapled techniques — precision, controlled hemostasis.</p>
+                    </div>
+                    <div class="fade-in-up border border-gray-800 p-8 rounded-lg bg-[#0b0b0b]" style="transition-delay: 300ms;">
+                        <div class="text-4xl text-gold mb-4">🔄</div>
+                        <h3 class="text-2xl font-serif text-gray-100 mb-2">Lasting Results</h3>
+                        <p class="text-gray-400">Surgery + diet, lifestyle, structured follow-up to prevent recurrence.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Services / Stage Breakdown -->
+        <section id="services" class="py-24 md:py-32 bg-[#0b0b0b]">
+            <div class="max-w-5xl mx-auto px-6 text-center">
+                <h2 class="text-4xl md:text-5xl font-serif text-gray-100 mb-4">Understanding The Stages</h2>
+                <p class="text-lg text-gray-400 max-w-3xl mx-auto mb-16">Each stage of hemorrhoids has a unique profile and a tailored treatment path. Click on a stage to explore the specialized care we provide.</p>
+                <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
+                    <!-- Stage Cards -->
+                    <div data-stage="1" class="stage-card fade-in-up bg-[#111111] p-8 rounded-lg border border-gray-800 cursor-pointer hover:border-gold hover:scale-105 transition-all duration-300">
+                        <p class="text-sm font-bold text-gold tracking-widest">STAGE I</p>
+                        <h3 class="text-xl font-serif text-gray-100 mt-2 mb-3">Bleeding Only</h3>
+                        <p class="text-gray-400 text-sm">Internal hemorrhoids that bleed but do not prolapse.</p>
+                    </div>
+                    <div data-stage="2" class="stage-card fade-in-up bg-[#111111] p-8 rounded-lg border border-gray-800 cursor-pointer hover:border-gold hover:scale-105 transition-all duration-300" style="transition-delay: 150ms;">
+                        <p class="text-sm font-bold text-gold tracking-widest">STAGE II</p>
+                        <h3 class="text-xl font-serif text-gray-100 mt-2 mb-3">Spontaneous Reduction</h3>
+                        <p class="text-gray-400 text-sm">Prolapses during strain but retracts spontaneously.</p>
+                    </div>
+                    <div data-stage="3" class="stage-card fade-in-up bg-[#111111] p-8 rounded-lg border border-gray-800 cursor-pointer hover:border-gold hover:scale-105 transition-all duration-300" style="transition-delay: 300ms;">
+                        <p class="text-sm font-bold text-gold tracking-widest">STAGE III</p>
+                        <h3 class="text-xl font-serif text-gray-100 mt-2 mb-3">Manual Reduction</h3>
+                        <p class="text-gray-400 text-sm">Prolapse requires manual pushing back.</p>
+                    </div>
+                    <div data-stage="4" class="stage-card fade-in-up bg-[#111111] p-8 rounded-lg border border-gray-800 cursor-pointer hover:border-gold hover:scale-105 transition-all duration-300" style="transition-delay: 450ms;">
+                        <p class="text-sm font-bold text-gold tracking-widest">STAGE IV</p>
+                        <h3 class="text-xl font-serif text-gray-100 mt-2 mb-3">Irreducible Prolapse</h3>
+                        <p class="text-gray-400 text-sm">Permanent prolapse, possibly with complications.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Self-Assessment Widget -->
+        <section id="quiz" class="py-24 md:py-32 bg-[#111111]">
+            <div class="max-w-4xl mx-auto px-6">
+                <div class="text-center mb-12">
+                    <h2 class="text-4xl md:text-5xl font-serif text-gray-100">Quick Self-Assessment</h2>
+                    <p class="mt-4 text-lg text-gray-400">Answer one question to see a possible stage and recommended path.</p>
+                </div>
+                <div id="quiz-container" class="space-y-4">
+                    <div class="quiz-option">
+                        <input type="radio" name="symptom" value="1" id="q1" class="sr-only">
+                        <label for="q1" class="block p-6 border-2 border-gray-700 rounded-lg cursor-pointer transition-colors duration-200 hover:border-gray-500">
+                            <h4 class="font-serif text-xl text-gray-200">Bleeding Only</h4>
+                            <p class="text-gray-500 mt-1">I notice blood, but feel no protrusion.</p>
+                        </label>
+                    </div>
+                    <div class="quiz-option">
+                        <input type="radio" name="symptom" value="2" id="q2" class="sr-only">
+                        <label for="q2" class="block p-6 border-2 border-gray-700 rounded-lg cursor-pointer transition-colors duration-200 hover:border-gray-500">
+                            <h4 class="font-serif text-xl text-gray-200">Prolapse Sometimes</h4>
+                            <p class="text-gray-500 mt-1">I feel something slip out, but it goes back on its own.</p>
+                        </label>
+                    </div>
+                    <div class="quiz-option">
+                        <input type="radio" name="symptom" value="3" id="q3" class="sr-only">
+                        <label for="q3" class="block p-6 border-2 border-gray-700 rounded-lg cursor-pointer transition-colors duration-200 hover:border-gray-500">
+                            <h4 class="font-serif text-xl text-gray-200">Needs Pushing Back</h4>
+                            <p class="text-gray-500 mt-1">It prolapses and I have to manually push it back.</p>
+                        </label>
+                    </div>
+                     <div class="quiz-option">
+                        <input type="radio" name="symptom" value="4" id="q4" class="sr-only">
+                        <label for="q4" class="block p-6 border-2 border-gray-700 rounded-lg cursor-pointer transition-colors duration-200 hover:border-gray-500">
+                            <h4 class="font-serif text-xl text-gray-200">Always Out</h4>
+                            <p class="text-gray-500 mt-1">It's permanently prolapsed and cannot be pushed back.</p>
+                        </label>
+                    </div>
+                </div>
+                <div id="quiz-result" class="hidden mt-8 text-center bg-[#0b0b0b] p-8 rounded-lg border border-gold">
+                    <p class="text-sm font-bold text-gray-400 tracking-widest">RECOMMENDED STAGE</p>
+                    <h3 id="result-stage" class="text-3xl font-serif text-gold my-2"></h3>
+                    <p id="result-description" class="text-gray-300 max-w-2xl mx-auto"></p>
+                    <a href="#cta-block" class="mt-6 inline-block bg-gold text-[#0b0b0b] font-bold py-3 px-8 rounded-md hover:bg-gold-dark transition-all duration-300 font-serif">
+                        Discuss My Options
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- Final CTA Block -->
+        <section id="cta-block" class="py-24 md:py-32 bg-[#0b0b0b]">
+            <div class="max-w-4xl mx-auto px-6 text-center">
+                <h2 class="text-4xl md:text-6xl font-serif text-gold leading-tight">Your stage. Your solution. Your relief.</h2>
+                <p class="mt-6 text-xl text-gray-300">Start your recovery today. All consultations are confidential and secure.</p>
+                <div class="mt-12 flex flex-col md:flex-row items-center justify-center gap-4">
+                     <a href="#" class="w-full md:w-auto bg-gold text-[#0b0b0b] font-bold py-4 px-10 rounded-md text-lg hover:bg-gold-dark transition-all duration-300 font-serif tracking-wide">
+                        Book via Gmail
+                    </a>
+                    <a href="#" class="w-full md:w-auto bg-transparent border-2 border-gray-600 text-gray-300 font-bold py-4 px-10 rounded-md text-lg hover:border-gold hover:text-gold transition-all duration-300 font-serif tracking-wide">
+                        Message on Facebook 
+                    </a>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-[#111111] text-gray-400">
+        <div class="max-w-7xl mx-auto py-12 px-6 text-center">
+            <div class="mb-8">
+                <p class="text-gray-500 mb-2">For confidential inquiries, please contact us:</p>
+                <a href="mailto:hemorrhoidehelp@gmail.com" class="text-2xl md:text-3xl lg:text-4xl font-bold text-gray-100 hover:text-gold transition-colors duration-300" style="font-weight: 700;">
+                    hemorrhoidehelp@gmail.com
+                </a>
+            </div>
+            <div class="flex justify-center space-x-6 mb-8">
+                <a href="#" class="hover:text-gold">About</a>
+                <a href="#services" class="hover:text-gold">Services</a>
+                <a href="#cta-block" class="hover:text-gold">Contact</a>
+                <a href="#" class="hover:text-gold">Privacy</a>
+            </div>
+            <p class="text-xs text-gray-600">All consultations are confidential. We follow GDPR/HIPAA standards for protected health information. © 2025 Hemorrhoid Solver. All Rights Reserved.</p>
+        </div>
+    </footer>
+
+    <!-- Stage Details Modal -->
+    <div id="stage-modal" class="modal-overlay fixed inset-0 bg-[#0b0b0b] bg-opacity-90 flex items-center justify-center p-4 z-50 opacity-0 pointer-events-none">
+        <div id="modal-content" class="bg-[#111111] rounded-lg shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto border border-gray-800 transform scale-95 transition-transform duration-300">
+            <!-- Content will be injected by JS -->
+        </div>
+        <button id="close-modal" class="absolute top-4 right-4 text-gray-400 hover:text-white text-3xl">&times;</button>
+    </div>
+
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+    // --- Data for Modals ---
+    const stageData = {
+        '1': {
+            title: 'Stage I: Internal, Bleeding Only',
+            description: 'Internal hemorrhoids that bleed but do not prolapse. This is the earliest stage, often manageable with non-invasive methods.',
+            treatmentPlan: `
+                <h4 class="font-serif text-lg text-gold mb-2">Core Treatment Plan</h4>
+                <ul class="list-disc list-inside text-gray-300 space-y-1">
+                    <li>Fiber optimization & hydration</li>
+                    <li>Office banding (Rubber Band Ligation)</li>
+                    <li>Sclerotherapy</li>
+                    <li>Infrared coagulation</li>
+                </ul>
+                <h4 class="font-serif text-lg text-gold mt-6 mb-2">Recovery & Outcome</h4>
+                <p class="text-gray-300">Treatments are office-based with minimal discomfort. Patients typically return to normal activities the same day. Focus is on lifestyle changes to prevent recurrence.</p>
+            `,
+            animationClass: 'stage-1-cushion'
+        },
+        '2': {
+            title: 'Stage II: Prolapse with Spontaneous Reduction',
+            description: 'The hemorrhoids prolapse during strain (like a bowel movement) but retract on their own afterwards.',
+            treatmentPlan: `
+                <h4 class="font-serif text-lg text-gold mb-2">Core Treatment Plan</h4>
+                <ul class="list-disc list-inside text-gray-300 space-y-1">
+                    <li>Rubber Band Ligation (Primary choice)</li>
+                    <li>Outpatient infrared coagulation</li>
+                    <li>Non-operative management reinforced by lifestyle coaching</li>
+                    <li>Doppler-guided HAL for recurrent cases</li>
+                </ul>
+                <h4 class="font-serif text-lg text-gold mt-6 mb-2">Recovery & Outcome</h4>
+                <p class="text-gray-300">Procedures are outpatient with a low-risk profile. Recovery is short, with minor discomfort manageable with over-the-counter medication.</p>
+            `,
+            animationClass: 'stage-2-cushion'
+        },
+        '3': {
+            title: 'Stage III: Prolapse Requiring Manual Reduction',
+            description: 'The prolapsed hemorrhoids must be manually pushed back into the anal canal after a bowel movement.',
+            treatmentPlan: `
+                <h4 class="font-serif text-lg text-gold mb-2">Core Treatment Plan</h4>
+                <ul class="list-disc list-inside text-gray-300 space-y-1">
+                    <li>Doppler-guided hemorrhoidal artery ligation (DG-HAL)</li>
+                    <li>Stapled hemorrhoidopexy (PPH)</li>
+                    <li>Laser Hemorrhoidoplasty</li>
+                    <li>Targeted analgesia protocols for comfort</li>
+                </ul>
+                <h4 class="font-serif text-lg text-gold mt-6 mb-2">Recovery & Outcome</h4>
+                <p class="text-gray-300">Utilizes low trauma, bloodless techniques for accelerated recovery. Pain is significantly reduced compared to traditional surgery.</p>
+            `,
+            animationClass: 'stage-3-cushion'
+        },
+        '4': {
+            title: 'Stage IV: Irreducible Prolapse',
+            description: 'Hemorrhoids are permanently prolapsed and cannot be manually pushed back in. This stage may involve complications.',
+            treatmentPlan: `
+                <h4 class="font-serif text-lg text-gold mb-2">Core Treatment Plan</h4>
+                <ul class="list-disc list-inside text-gray-300 space-y-1">
+                    <li>Definitive excisional hemorrhoidectomy (when indicated)</li>
+                    <li>Advanced surgical excision with precision devices</li>
+                    <li>Modern anesthesia and postoperative pain protocols</li>
+                    <li>Structured follow-up and rehabilitation</li>
+                </ul>
+                <h4 class="font-serif text-lg text-gold mt-6 mb-2">Recovery & Outcome</h4>
+                <p class="text-gray-300">Provides a definitive resolution. While recovery is longer, our modern protocols ensure it is structured, comfortable, and focused on long-term quality of life.</p>
+            `,
+            animationClass: 'stage-4-cushion'
+        }
+    };
+
+    // --- Hero Canvas Animation ---
+    const canvas = document.getElementById('hero-canvas');
+    const ctx = canvas.getContext('2d');
+    let width, height, lines, tick;
+
+    function initCanvas() {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+        lines = [];
+        const lineCount = width > 768 ? 50 : 25;
+        for (let i = 0; i < lineCount; i++) {
+            lines.push({
+                y: Math.random() * height,
+                width: 0.5 + Math.random() * 1.5,
+                color: `rgba(201, 166, 107, ${0.05 + Math.random() * 0.1})`,
+                speed: 0.05 + Math.random() * 0.2,
+                amplitude: 10 + Math.random() * 40,
+                frequency: 0.01 + Math.random() * 0.02
+            });
+        }
+        tick = 0;
+        if (window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+           loop();
+        }
+    }
+
+    function loop() {
+        ctx.clearRect(0, 0, width, height);
+        lines.forEach(line => {
+            ctx.beginPath();
+            ctx.lineWidth = line.width;
+            ctx.strokeStyle = line.color;
+            ctx.moveTo(0, line.y);
+            for (let x = 0; x < width; x++) {
+                const yOffset = Math.sin(x * line.frequency + tick * line.speed) * line.amplitude;
+                ctx.lineTo(x, line.y + yOffset);
+            }
+            ctx.stroke();
+        });
+        tick++;
+        requestAnimationFrame(loop);
+    }
+    
+    window.addEventListener('resize', initCanvas);
+    initCanvas();
+
+    // --- Intersection Observer for Animations ---
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('visible');
+            }
+        });
+    }, { threshold: 0.1 });
+
+    document.querySelectorAll('.fade-in-up').forEach(el => observer.observe(el));
+    
+    // --- Shot Sentences Animation ---
+    const shotSentencesContainer = document.getElementById('shot-sentences-container');
+    if(shotSentencesContainer) {
+        const sentences = shotSentencesContainer.querySelectorAll('.shot-sentence');
+        const sentenceObserver = new IntersectionObserver((entries) => {
+            if (entries[0].isIntersecting) {
+                sentences.forEach((sentence, index) => {
+                    setTimeout(() => {
+                        sentence.classList.add('visible');
+                    }, index * 800); // Stagger the animation
+                });
+                sentenceObserver.unobserve(shotSentencesContainer); // Animate only once
+            }
+        }, { threshold: 0.5 });
+        sentenceObserver.observe(shotSentencesContainer);
+    }
+
+    // --- Sticky CTA ---
+    const stickyCTA = document.getElementById('sticky-cta');
+    const heroSection = document.getElementById('hero');
+    if(stickyCTA && heroSection) {
+        const ctaObserver = new IntersectionObserver((entries) => {
+            if (!entries[0].isIntersecting) {
+                stickyCTA.classList.remove('hidden');
+                stickyCTA.classList.add('block');
+            } else {
+                stickyCTA.classList.add('hidden');
+                stickyCTA.classList.remove('block');
+            }
+        }, { threshold: 0.1 });
+        ctaObserver.observe(heroSection);
+        stickyCTA.addEventListener('click', () => {
+            document.getElementById('cta-block').scrollIntoView();
+        });
+    }
+
+    // --- Stage Modal Logic ---
+    const modal = document.getElementById('stage-modal');
+    const modalContent = document.getElementById('modal-content');
+    const closeModalBtn = document.getElementById('close-modal');
+    const stageCards = document.querySelectorAll('.stage-card');
+
+    stageCards.forEach(card => {
+        card.addEventListener('click', () => {
+            const stage = card.dataset.stage;
+            const data = stageData[stage];
+            if (!data) return;
+
+            modalContent.innerHTML = `
+                <div class="p-6 md:p-8">
+                    <p class="text-sm font-bold text-gold tracking-widest">STAGE ${stage}</p>
+                    <h3 class="text-2xl md:text-3xl font-serif text-gray-100 mt-1 mb-3">${data.title}</h3>
+                    <p class="text-gray-400 mb-6">${data.description}</p>
+                    <div class="anal-canal">
+                        <div id="diagram-cushion" class="hemorrhoid-cushion ${data.animationClass}"></div>
+                    </div>
+                    <div class="bg-[#0b0b0b] p-6 rounded-lg border border-gray-900">
+                        ${data.treatmentPlan}
+                    </div>
+                    <div class="text-center mt-6">
+                        <a href="#cta-block" class="modal-cta-button inline-block bg-gold text-[#0b0b0b] font-bold py-3 px-8 rounded-md hover:bg-gold-dark transition-all duration-300 font-serif">
+                            Recommend my plan → Book
+                        </a>
+                    </div>
+                </div>
+            `;
+            
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+            modalContent.classList.remove('scale-95');
+
+            // Find the new CTA and add a listener to close modal
+            modalContent.querySelector('.modal-cta-button').addEventListener('click', closeModal);
+
+            // Animate diagram
+            const cushion = document.getElementById('diagram-cushion');
+            if (cushion) {
+                setTimeout(() => {
+                    if (stage === '2') cushion.classList.add('stage-2-prolapse');
+                    if (stage !== '1') {
+                        setTimeout(() => {
+                            cushion.classList.add('healed-state');
+                        }, 1200);
+                    }
+                }, 500);
+            }
+        });
+    });
+
+    function closeModal() {
+        modal.classList.add('opacity-0', 'pointer-events-none');
+        modalContent.classList.add('scale-95');
+    }
+
+    closeModalBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            closeModal();
+        }
+    });
+
+    // --- Self-Assessment Quiz Logic ---
+    const quizContainer = document.getElementById('quiz-container');
+    const quizResult = document.getElementById('quiz-result');
+    const resultStage = document.getElementById('result-stage');
+    const resultDescription = document.getElementById('result-description');
+    
+    if(quizContainer) {
+        quizContainer.addEventListener('change', (e) => {
+            if (e.target.name === 'symptom') {
+                const selectedStage = e.target.value;
+                const data = stageData[selectedStage];
+
+                resultStage.textContent = data.title;
+                resultDescription.textContent = `Based on your selection, your symptoms align with ${data.title}. We recommend exploring treatments such as ${data.treatmentPlan.toLowerCase().includes('ligation') ? 'rubber band ligation' : (data.treatmentPlan.toLowerCase().includes('doppler') ? 'Doppler-guided ligation' : 'definitive surgical options')}. A confidential consultation will provide a precise diagnosis.`;
+                
+                quizResult.classList.remove('hidden');
+            }
+        });
+    }
+
+});
+</script>
+
+</body>
+</html>
